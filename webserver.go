@@ -161,7 +161,13 @@ func webserver(port int) {
 
 			if flags != 0 {
 				log.Printf("calling WriteTableZ with flags: %d, 0x%x", zi, flags)
-				infinity.WriteTableZ(devTSTAT, params, uint8(zi), flags)
+				if !infinity.WriteTableZ(devTSTAT, params, uint8(zi), flags) {
+					// Bus write timed out/failed. Report it instead of a
+					// misleading 200 so callers can retry (writes on this bus
+					// drop intermittently under SAM-heartbeat load).
+					c.AbortWithError(502, errors.New("thermostat write did not complete"))
+					return
+				}
 			}
 
 			if len(args.Mode) > 0 {
