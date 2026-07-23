@@ -640,7 +640,10 @@ func putConfig(zone string, param string, value string) bool {
 
 		if flags != 0 {
 			log.Infof("calling WriteTableZ with flags: %d, 0x%x", zi, flags)
-			infinity.WriteTableZ(devTSTAT, params, uint8(zi), flags)
+			if !infinity.WriteTableZ(devTSTAT, params, uint8(zi), flags) {
+				log.Errorf("putConfig: WriteTableZ failed for zone %d, flags 0x%x", zi, flags)
+				return false
+			}
 		}
 
 		return true

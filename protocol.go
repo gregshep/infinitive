@@ -238,9 +238,12 @@ func (p *InfinityProtocol) recordActionTimeout() {
 	}
 	p.busQuietTimeouts = append(kept, now)
 
-	if len(p.busQuietTimeouts) >= busQuietTimeoutThreshold {
-		p.enterBusQuietLocked("action timeouts", now.Add(busQuietCleanWindow), len(p.busQuietTimeouts))
-	}
+	// Action timeouts no longer trigger bus quiet mode. With the Touch
+	// heartbeat-polling the SAM, occasional timeouts are ordinary congestion;
+	// going quiet insta-fails every queued action (including user-initiated
+	// writes) and suppressing our replies makes the Touch retry harder.
+	// Quiet mode remains for decode failures, which indicate genuine
+	// bus/adapter corruption.
 }
 
 func (p *InfinityProtocol) enterBusQuietLocked(reason string, until time.Time, count int) {
@@ -492,13 +495,12 @@ func (p *InfinityProtocol) reader() {
 				p.stats.frames++
 				response := p.handleFrame(frame)
 				if response != nil {
-					if active, until, reason := p.busQuietState(); active {
-						log.Debugf("suppressing SAM response to %04x during bus quiet mode", response.dst)
-						logBusCapture("tx_suppressed", response.encode(), fmt.Sprintf("bus quiet mode active: %s until %s", reason, until.Format(time.RFC3339Nano)))
-					} else {
-						p.stats.sresp++
-						p.sendFrame(response.encode())
-					}
+					// Solicited responses (SAM identity/table reads addressed
+					// to us) are sent even in bus quiet mode: the Touch
+					// heartbeat-polls its SAM every ~5s, and going silent
+					// makes it retry 3x — more bus load than just answering.
+					p.stats.sresp++
+					p.sendFrame(response.encode())
 				}
 				// Intentionally didn't do msg = msg[l:] to avoid potential
 				// memory leak.  Not sure if it makes a difference...
