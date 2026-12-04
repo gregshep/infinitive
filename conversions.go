@@ -65,14 +65,22 @@ func stringFanModeToRaw(mode string) (uint8, bool) {
 	}
 }
 
-func rawActionToString(action uint8) string {
+// rawActionToString decodes the zone's action bits (Mode >> 5). Codes 1 and 2
+// are compressor stages, not "cooling": on a heat pump they appear in heat mode
+// too - observed 2026-12-04 with rawMode 32 (code 1, mode heat) while the heat
+// pump ran with the electric strips on. So the direction comes from the mode.
+// Auto mode carries no direction in these bits; it keeps the old "cooling".
+func rawActionToString(action, mode uint8) string {
 	switch action {
 	case 0:
-		return "idle" // heat source: "system in control"
-	case 1:
-		return "cooling"
-	case 2:
-		return "cooling"
+		return "idle"
+	case 1, 2:
+		switch rawModeToString(mode) {
+		case "heat", "heatpump", "electric":
+			return "heating"
+		default:
+			return "cooling"
+		}
 	default:
 		return "heating" // electric heat only - fan coil system
 		// on a furnace system perhaps this is furnace only - untested
