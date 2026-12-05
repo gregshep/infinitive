@@ -1517,7 +1517,11 @@ func attachSnoops() {
 						airHandler.Action = "cooling"
 					}
 					log.Debugf("cooling stage while potentially_drying=%v, showDrying=%v, so action=%s", pd, showDrying, airHandler.Action)
-				case data[0] & 0x03 != 0:
+				// data[0] is the heat stage: bits 0x03 are the electric strips,
+				// 0x10 is heat-pump heat. Observed 2026-12-04: 16 = heat pump only,
+				// 19 = heat pump + strips, 3 = strips only. Checking only 0x03
+				// reported heat-pump-only heating as "idle".
+				case data[0] & 0x13 != 0:
 					airHandler.Action = "heating"
 				default:
 					airHandler.Action = "idle"
